@@ -234,6 +234,8 @@ tools/generate.py    parser and citation finder
 tools/emit.py        writes the index, the shards and the result files
 tools/readme.py      writes this README from results/counts.json
 tools/build-all.sh   builds the library and checks every shard
+tools/ci-summary.py  results table for the CI run
+.github/workflows/   verification on every push
 results/             counts, fault lists, build log
 REPRODUCE.md         how to rebuild everything from the sources
 ```
@@ -301,6 +303,16 @@ sh tools/build-all.sh 2   # library, then every shard, 2 at a time
 About 13 seconds per shard; the full run took roughly 35 minutes on 2
 cores and 8 GB. To regenerate everything from the sources, see
 [REPRODUCE.md](REPRODUCE.md).
+
+### Continuous verification
+
+[.github/workflows/verify.yml](.github/workflows/verify.yml) runs on
+every push and pull request: it installs the pinned Lean, builds the
+library, kernel-checks every shard and fails if one does not pass.
+The results table appears on the run's summary page, and the build
+log and `results/` are attached to the run as the
+`verification-results` artifact. A full run takes roughly 20 to 40
+minutes on a GitHub-hosted runner.
 
 ## What comes next
 

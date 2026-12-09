@@ -1,0 +1,66 @@
+name: Verify
+
+# Compile the Lean library and kernel-check every generated shard.
+# The job fails if any shard fails. The results table is written to
+# the run's summary page and the logs are attached as an artifact.
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: verify-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install Lean (version pinned in lean-toolchain)
+        run: |
+          curl -sSfL https://raw.githubusercontent.com/leanprover/elan/master/elan-init.sh \
+            | sh -s -- -y --default-toolchain none
+          echo "$HOME/.elan/bin" >> "$GITHUB_PATH"
+
+      - name: Cache the built library
+        uses: actions/cache@v4
+        with:
+          path: .lake
+          key: lake-${{ runner.os }}-${{ hashFiles('lean-toolchain', 'lakefile.toml', 'ChLaw.lean', 'ChLaw/*.lean') }}
+
+      - name: Lean version
+        run: lean --version
+
+      - name: No sorry, no native_decide
+        run: |
+          if grep -rnwE "sorry|native_decide" ChLaw Gen --include='*.lean' | grep -v '^[^:]*:[0-9]*:\s*--'; then
+            echo "::error::sorry or native_decide found"; exit 1
+          fi
+
+      - name: Build library and check every shard
+        run: sh tools/build-all.sh "$(nproc)" | tee ci-build-log.txt
+
+      - name: Results
+        if: always()
+        run: python3 tools/ci-summary.py ci-build-log.txt | tee -a "$GITHUB_STEP_SUMMARY"
+
+      - name: Upload logs and results
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: verification-results
+          path: |
+            ci-build-log.txt
+            ci-shard-output/
+            results/
+          if-no-files-found: warn
+
+      - name: Fail if any shard failed
+        run: python3 tools/ci-summary.py ci-build-log.txt --check
