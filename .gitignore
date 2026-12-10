@@ -3,3 +3,4 @@ src-data/
 __pycache__/
 ci-build-log.txt
 ci-shard-output/
+ci-verified-run.txt

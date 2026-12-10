@@ -1,6 +1,8 @@
 name: Verify and publish
 
 # 1. verify  Compile the Lean library and kernel-check every generated shard.
+#            Skipped when no Lean file changed since a passing run: that
+#            run's result is reused.
 # 2. lint    Format and type-check the site with Bun's own tools.
 # 3. site    Turn the verified shards into the site's data, build the site,
 #            and upload it as the GitHub Pages artifact.
@@ -28,23 +30,36 @@ jobs:
     name: Lean verification
     runs-on: ubuntu-latest
     timeout-minutes: 120
+    outputs:
+      reused: ${{ steps.verified.outputs.cache-hit }}
     steps:
       - uses: actions/checkout@v4
 
+      # The result of a passing run is kept under a key made of every file
+      # the kernel reads. Same Lean files, same result: reuse it and skip
+      # the build. A failing run saves nothing, so it is always re-run.
+      - name: Look for a verified result of these exact Lean files
+        id: verified
+        uses: actions/cache@v4
+        with:
+          path: |
+            ci-build-log.txt
+            ci-verified-run.txt
+          key: verified-${{ hashFiles('lean-toolchain', 'lakefile.toml', 'lake-manifest.json', 'ChLaw.lean', 'ChLaw/**/*.lean', 'Gen/**/*.lean', 'tools/build-all.sh') }}
+
       - name: Install Lean (version pinned in lean-toolchain)
+        if: steps.verified.outputs.cache-hit != 'true'
         run: |
           curl -sSfL https://raw.githubusercontent.com/leanprover/elan/master/elan-init.sh \
             | sh -s -- -y --default-toolchain none
           echo "$HOME/.elan/bin" >> "$GITHUB_PATH"
 
       - name: Cache the built library
+        if: steps.verified.outputs.cache-hit != 'true'
         uses: actions/cache@v4
         with:
           path: .lake
           key: lake-${{ runner.os }}-${{ hashFiles('lean-toolchain', 'lakefile.toml', 'ChLaw.lean', 'ChLaw/*.lean') }}
-
-      - name: Lean version
-        run: lean --version
 
       - name: No sorry, no native_decide
         run: |
@@ -53,11 +68,20 @@ jobs:
           fi
 
       - name: Build library and check every shard
-        run: sh tools/build-all.sh "$(nproc)" | tee ci-build-log.txt
+        if: steps.verified.outputs.cache-hit != 'true'
+        run: |
+          lean --version
+          sh tools/build-all.sh "$(nproc)" | tee ci-build-log.txt
+          echo "$GITHUB_RUN_ID" > ci-verified-run.txt
 
       - name: Results
         if: always()
-        run: python3 tools/ci-summary.py ci-build-log.txt | tee -a "$GITHUB_STEP_SUMMARY"
+        run: |
+          if [ "${{ steps.verified.outputs.cache-hit }}" = "true" ]; then
+            echo "> Lean files unchanged: reusing the result of [run $(cat ci-verified-run.txt)]($GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$(cat ci-verified-run.txt)). No shard was re-checked in this run." >> "$GITHUB_STEP_SUMMARY"
+            echo >> "$GITHUB_STEP_SUMMARY"
+          fi
+          python3 tools/ci-summary.py ci-build-log.txt | tee -a "$GITHUB_STEP_SUMMARY"
 
       - name: Upload logs and results
         if: always()
@@ -66,10 +90,12 @@ jobs:
           name: verification-results
           path: |
             ci-build-log.txt
+            ci-verified-run.txt
             ci-shard-output/
             results/
           if-no-files-found: warn
 
+      # Also guards the reuse: the kept log must name every shard in Gen/.
       - name: Fail if any shard failed
         run: python3 tools/ci-summary.py ci-build-log.txt --check
 
@@ -107,7 +133,7 @@ jobs:
         run: |
           python3 tools/export_site.py site/public/data \
             --build-log ci-artifact/ci-build-log.txt \
-            --commit "$GITHUB_SHA" --run "$GITHUB_RUN_ID"
+            --commit "$GITHUB_SHA" --run "$(cat ci-artifact/ci-verified-run.txt 2>/dev/null || echo "$GITHUB_RUN_ID")"
           du -sh site/public/data
 
       - uses: oven-sh/setup-bun@v2

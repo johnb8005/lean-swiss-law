@@ -405,12 +405,16 @@ every push and pull request, in four jobs:
    every shard and fails if one does not pass. The results table is on
    the run's summary page; the log and `results/` are the
    `verification-results` artifact.
+   When no Lean file changed since a passing run, the build is skipped
+   and that run's result is reused; the summary says so and links to
+   the run that did the checking. A failing result is never reused.
 2. `lint` runs `bun fmt --check` and `bun check` on the site.
 3. `site` turns the verified shards into the site's data, builds the
    site and uploads it as the Pages artifact.
 4. `deploy` publishes that artifact to GitHub Pages, on `main` only.
 
-The first run took 16 minutes on a GitHub-hosted runner.
+A full verification takes about 17 minutes on a GitHub-hosted runner;
+a run that reuses a result takes a few minutes.
 
 ## What comes next
 
