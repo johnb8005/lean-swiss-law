@@ -1,5 +1,9 @@
 # Lean Swiss Law
 
+[![Verify and publish](https://github.com/johnb8005/lean-swiss-law/actions/workflows/verify.yml/badge.svg)](https://github.com/johnb8005/lean-swiss-law/actions/workflows/verify.yml)
+
+**Browse it: [https://johnb8005.github.io/lean-swiss-law/](https://johnb8005.github.io/lean-swiss-law/)**
+
 Swiss federal law, written in Lean 4, so a proof checker can check
 what the law says about itself and find where it fails.
 
@@ -36,6 +40,8 @@ either project or with the Swiss Confederation.
 - [Results](#results)
 - [How the checking works](#how-the-checking-works)
 - [What a passing build proves](#what-a-passing-build-proves)
+- [The site](#the-site)
+- [The ontology](#the-ontology)
 - [Differences from the Canadian repo](#differences-from-the-canadian-repo)
 - [Repository layout](#repository-layout)
 - [Reading the result files](#reading-the-result-files)
@@ -58,12 +64,12 @@ Consolidation in force on Dec 8, 2026.
 | Articles | 135,238 | 135,931 | 135,288 | 406,457 |
 | Subdivisions (paragraphs, list items) | 329,028 | 331,651 | 328,624 | 989,303 |
 | Article citations checked | 58,655 | 57,885 | 57,468 | 174,008 |
-| Links checked | 132,839 | 133,752 | 132,541 | 399,132 |
+| Links checked | 147,846 | 148,786 | 147,652 | 444,284 |
 | to the Official Compilation (AS/RO/RU) | 91,619 | 92,462 | 92,295 | 276,376 |
 | to the Federal Gazette (BBl/FF) | 27,977 | 28,186 | 26,993 | 83,156 |
-| to other SR instruments | 13,243 | 13,104 | 13,253 | 39,600 |
+| to other SR instruments | 28,250 | 28,138 | 28,364 | 84,752 |
 
-References checked by the kernel in total: 573,140.
+References checked by the kernel in total: 618,292.
 
 The links are checked against an index of 230,314 Fedlex
 objects: 17,340 in the Classified Compilation, 49,864 in the
@@ -75,7 +81,7 @@ Official Compilation, 163,110 in the Federal Gazette.
 
 | | German | French | Italian | Total |
 |---|---:|---:|---:|---:|
-| Links that resolve to nothing | 13 | 6 | 21 | 40 |
+| Links that resolve to nothing | 13 | 6 | 20 | 39 |
 | Citations of an article that is not there | 1,181 | 1,353 | 1,258 | 3,792 |
 | in international law | 955 | 1,077 | 951 | 2,983 |
 | in domestic law, number beyond the last article | 141 | 162 | 212 | 515 |
@@ -83,7 +89,7 @@ Official Compilation, 163,110 in the Federal Gazette.
 
 How to read these:
 
-- **Dead links (40 of 399,132).** Footnote links whose target
+- **Dead links (39 of 444,284).** Footnote links whose target
   is not an object Fedlex holds. Several are visibly mistyped:
   Official Compilation years 2901, 2197, 2055 and 2044, for example in
   RS 632.421.0 art. 7 (French) and RS 742.31 art. 20 (Italian). Full
@@ -110,12 +116,12 @@ instrument has an art. 31 on the plans in question and no art. 3l.
 
 - Duplicate article numbers within one context: 1,838
   ([results/duplicates.csv](results/duplicates.csv))
-- Links to an SR instrument that exists but is no longer in force: 867
+- Links to an SR instrument that exists but is no longer in force: 2633
   ([results/links-stale.csv](results/links-stale.csv))
 - Divergence between the language versions
   ([results/divergences.csv](results/divergences.csv)):
   - article present in one or two languages only: 3,001
-  - link target present in one or two languages only: 5,143
+  - link target present in one or two languages only: 5,455
 
 Every row is a candidate, not a verdict.
 
@@ -200,8 +206,74 @@ all of them match exactly.
   that a listed fault is a drafting error. That part is code and
   judgement.
 
-This build: 154 shards, 154 PASS, 0 FAIL, 30,390 theorems. No
-`sorry`, no `native_decide`. Log: [results/build-log.txt](results/build-log.txt).
+162 shards, 30,390 theorems. No `sorry`, no `native_decide`. The
+badge at the top is the current state: every push is verified from a
+clean checkout in CI, and the site is published only when every shard
+passes. Each run's summary page shows the pass count and its log.
+
+## The site
+
+[https://johnb8005.github.io/lean-swiss-law/](https://johnb8005.github.io/lean-swiss-law/) is built by CI from the verified shards and published
+to GitHub Pages. It is a graph browser:
+
+- **Systematic plan.** The decimal classification of the compilation,
+  from the nine chapters down to single subjects.
+- **Instrument pages.** Title, type, dates, the instruments it cites and
+  the ones citing it, the official publications behind it, and the two
+  theorems per language that state its fault list.
+- **Article pages.** Every article is a card with its heading and
+  opening words. Below it, as cards of the same kind: the articles it
+  cites, the articles citing it, the other instruments it refers to and
+  the publications that enacted or amended it.
+- **Official links everywhere.** Each card links to the same instrument
+  or article on fedlex.admin.ch, in the language you are reading.
+- **Findings.** The dead links and the missing-article citations, with
+  context, filterable by class and language.
+- **Ontology.** The classes and relations below, with counts, each
+  linking to where its instances can be browsed.
+
+Stack: Bun 1.4.5, React, Tailwind and shadcn-style components, in
+[site/](site/). Type checking and formatting use Bun's own `bun check`
+and `bun fmt`.
+
+```sh
+python3 tools/export_site.py site/public/data   # data from Gen/, text/, results/
+cd site
+bun install
+bun fmt --check && bun check
+bun run build                                   # writes site/dist
+bun run dev                                     # local server
+```
+
+The data the site reads is not committed. CI makes it in the `site` job
+from the shards that the `verify` job just checked, so the site cannot
+show something that was not proved in that run.
+
+## The ontology
+
+[ontology/schema.json](ontology/schema.json) names the kinds of things
+in the data and how they relate; [ontology/chlaw.ttl](ontology/chlaw.ttl)
+is the same as OWL in Turtle. 18 classes and 23 relations, aligned with
+[ELI](https://eur-lex.europa.eu/eli-register/about.html) and with JOLux,
+the ontology Fedlex uses.
+
+| Group | Classes |
+|---|---|
+| The law | Instrument, Language version, Article, Context, Subdivision |
+| Classification | Systematic plan entry, Instrument type |
+| Official sources | Official publication, Official Compilation entry, Federal Gazette entry |
+| References | Reference, Article citation, Link |
+| Verification | Fault, Citation of a missing article, Dead link, Theorem, Shard |
+
+The main chain: an **Instrument** has three **language versions**, each
+has **Articles**; an Article **cites** Articles of the same instrument
+and **links to** other Instruments and to **official publications**;
+each language version is **proved by** two **Theorems**, which state its
+**Faults**. Instruments are identified by their official ELI URIs, so
+the graph joins with Fedlex's own linked data.
+
+CI also writes the instrument-level graph as N-Triples (`chlaw.nt`,
+about 22 MB), served next to the site.
 
 ## Differences from the Canadian repo
 
@@ -229,10 +301,16 @@ Canadian tagged references.
 ```
 ChLaw/Basic.lean     types and the two checks (hand-written, about 90 lines)
 ChLaw/Index.lean     the ELI index (generated)
-Gen/*.lean           154 shards: de-001 … it-051, one value and two theorems per instrument (generated)
+Gen/*.lean           162 shards, one value and two theorems per instrument (generated)
 tools/generate.py    parser and citation finder
 tools/emit.py        writes the index, the shards and the result files
+tools/metadata.py    titles, types, dates and the systematic plan, from the mirror
+tools/textlayer.py   article headings and opening words, from the mirror
+tools/export_site.py the site's data, from the shards (runs in CI)
 tools/readme.py      writes this README from results/counts.json
+text/                article anchors, headings and opening words (generated)
+ontology/            the vocabulary: schema.json and chlaw.ttl
+site/                the Bun + React + Tailwind site
 tools/build-all.sh   builds the library and checks every shard
 tools/ci-summary.py  results table for the CI run
 .github/workflows/   verification on every push
@@ -245,12 +323,13 @@ REPRODUCE.md         how to rebuild everything from the sources
 | File | Rows | One row is |
 |---|---:|---|
 | `faults-cites.csv` | 3,792 | a citation of an article the instrument does not have, with `class` and 150 characters of `context` |
-| `faults-links.csv` | 40 | a link whose target is not in the index |
-| `links-stale.csv` | 867 | a link to an SR instrument that is not in force (`target_status` 3 = no longer in force) |
+| `faults-links.csv` | 39 | a link whose target is not in the index |
+| `links-stale.csv` | 2,633 | a link to an SR instrument that is not in force (`target_status` 3 = no longer in force) |
 | `duplicates.csv` | 1,838 | an article label that occurs more than once in one context |
-| `divergences.csv` | 8,144 | an article or link target missing from one or two language versions |
+| `divergences.csv` | 8,456 | an article or link target missing from one or two language versions |
 | `counts.json` | | every count in this README, per language |
-| `shards.txt`, `build-log.txt` | | the shard list and one PASS line per shard |
+| `metadata.json` | | titles, types, dates and the systematic plan |
+| `shards.txt` | | the shard list |
 
 `site` is `context:label` of the citing article (`body:42`), a
 container id, or `frontmatter`. `eli` is the Fedlex path of the
@@ -300,19 +379,24 @@ lake build ChLaw          # library: Basic, Index (about 2 minutes)
 sh tools/build-all.sh 2   # library, then every shard, 2 at a time
 ```
 
-About 13 seconds per shard; the full run took roughly 35 minutes on 2
-cores and 8 GB. To regenerate everything from the sources, see
+Roughly 15 to 30 seconds per shard. To regenerate everything from the sources, see
 [REPRODUCE.md](REPRODUCE.md).
 
 ### Continuous verification
 
 [.github/workflows/verify.yml](.github/workflows/verify.yml) runs on
-every push and pull request: it installs the pinned Lean, builds the
-library, kernel-checks every shard and fails if one does not pass.
-The results table appears on the run's summary page, and the build
-log and `results/` are attached to the run as the
-`verification-results` artifact. A full run takes roughly 20 to 40
-minutes on a GitHub-hosted runner.
+every push and pull request, in four jobs:
+
+1. `verify` installs the pinned Lean, builds the library, kernel-checks
+   every shard and fails if one does not pass. The results table is on
+   the run's summary page; the log and `results/` are the
+   `verification-results` artifact.
+2. `lint` runs `bun fmt --check` and `bun check` on the site.
+3. `site` turns the verified shards into the site's data, builds the
+   site and uploads it as the Pages artifact.
+4. `deploy` publishes that artifact to GitHub Pages, on `main` only.
+
+The first run took 16 minutes on a GitHub-hosted runner.
 
 ## What comes next
 

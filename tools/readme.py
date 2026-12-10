@@ -5,13 +5,22 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 c = json.load(open(os.path.join(ROOT, 'results', 'counts.json')))
 t, d, ix = c['totals'], c['divergences'], c['index']
 n = lambda x: f"{x:,}"
+S = json.load(open(os.path.join(ROOT, 'ontology', 'schema.json')))
+BUN = '1.4.5'
+NAMES = {'law': 'The law', 'classification': 'Classification', 'sources': 'Official sources', 'references': 'References', 'verification': 'Verification'}
+groups = '\n'.join('| %s | %s |' % (NAMES[g], ', '.join(c['label'] for c in S['classes'] if c['group'] == g)) for g in NAMES)
 art_only = sum(v for k, v in d.items() if k.startswith('articleOnly'))
 link_only = sum(v for k, v in d.items() if k.startswith('linkTargetOnly'))
-log = open(os.path.join(ROOT, 'results', 'build-log.txt')).read()
-npass, nfail = log.count('PASS '), log.count('FAIL ')
+nshards = t['shards']
+PAGES = 'https://johnb8005.github.io/lean-swiss-law/'
+REPO = 'https://github.com/johnb8005/lean-swiss-law'
 def row(label, key):
     return f"| {label} | {n(c['de'].get(key, 0))} | {n(c['fr'].get(key, 0))} | {n(c['it'].get(key, 0))} | {n(t.get(key, 0))} |"
 R = f"""# Lean Swiss Law
+
+[![Verify and publish]({REPO}/actions/workflows/verify.yml/badge.svg)]({REPO}/actions/workflows/verify.yml)
+
+**Browse it: [{PAGES}]({PAGES})**
 
 Swiss federal law, written in Lean 4, so a proof checker can check
 what the law says about itself and find where it fails.
@@ -49,6 +58,8 @@ either project or with the Swiss Confederation.
 - [Results](#results)
 - [How the checking works](#how-the-checking-works)
 - [What a passing build proves](#what-a-passing-build-proves)
+- [The site](#the-site)
+- [The ontology](#the-ontology)
 - [Differences from the Canadian repo](#differences-from-the-canadian-repo)
 - [Repository layout](#repository-layout)
 - [Reading the result files](#reading-the-result-files)
@@ -213,8 +224,70 @@ all of them match exactly.
   that a listed fault is a drafting error. That part is code and
   judgement.
 
-This build: {npass} shards, {npass} PASS, {nfail} FAIL, {n(t['instruments'] * 2)} theorems. No
-`sorry`, no `native_decide`. Log: [results/build-log.txt](results/build-log.txt).
+{nshards} shards, {n(t['instruments'] * 2)} theorems. No `sorry`, no `native_decide`. The
+badge at the top is the current state: every push is verified from a
+clean checkout in CI, and the site is published only when every shard
+passes. Each run's summary page shows the pass count and its log.
+
+## The site
+
+[{PAGES}]({PAGES}) is built by CI from the verified shards and published
+to GitHub Pages. It is a graph browser:
+
+- **Systematic plan.** The decimal classification of the compilation,
+  from the nine chapters down to single subjects.
+- **Instrument pages.** Title, type, dates, the instruments it cites and
+  the ones citing it, the official publications behind it, and the two
+  theorems per language that state its fault list.
+- **Article pages.** Every article is a card with its heading and
+  opening words. Below it, as cards of the same kind: the articles it
+  cites, the articles citing it, the other instruments it refers to and
+  the publications that enacted or amended it.
+- **Official links everywhere.** Each card links to the same instrument
+  or article on fedlex.admin.ch, in the language you are reading.
+- **Findings.** The dead links and the missing-article citations, with
+  context, filterable by class and language.
+- **Ontology.** The classes and relations below, with counts, each
+  linking to where its instances can be browsed.
+
+Stack: Bun {BUN}, React, Tailwind and shadcn-style components, in
+[site/](site/). Type checking and formatting use Bun's own `bun check`
+and `bun fmt`.
+
+```sh
+python3 tools/export_site.py site/public/data   # data from Gen/, text/, results/
+cd site
+bun install
+bun fmt --check && bun check
+bun run build                                   # writes site/dist
+bun run dev                                     # local server
+```
+
+The data the site reads is not committed. CI makes it in the `site` job
+from the shards that the `verify` job just checked, so the site cannot
+show something that was not proved in that run.
+
+## The ontology
+
+[ontology/schema.json](ontology/schema.json) names the kinds of things
+in the data and how they relate; [ontology/chlaw.ttl](ontology/chlaw.ttl)
+is the same as OWL in Turtle. {len(S['classes'])} classes and {len(S['properties'])} relations, aligned with
+[ELI](https://eur-lex.europa.eu/eli-register/about.html) and with JOLux,
+the ontology Fedlex uses.
+
+| Group | Classes |
+|---|---|
+{groups}
+
+The main chain: an **Instrument** has three **language versions**, each
+has **Articles**; an Article **cites** Articles of the same instrument
+and **links to** other Instruments and to **official publications**;
+each language version is **proved by** two **Theorems**, which state its
+**Faults**. Instruments are identified by their official ELI URIs, so
+the graph joins with Fedlex's own linked data.
+
+CI also writes the instrument-level graph as N-Triples (`chlaw.nt`,
+about 22 MB), served next to the site.
 
 ## Differences from the Canadian repo
 
@@ -242,10 +315,16 @@ Canadian tagged references.
 ```
 ChLaw/Basic.lean     types and the two checks (hand-written, about 90 lines)
 ChLaw/Index.lean     the ELI index (generated)
-Gen/*.lean           {npass} shards: de-001 … it-051, one value and two theorems per instrument (generated)
+Gen/*.lean           {nshards} shards, one value and two theorems per instrument (generated)
 tools/generate.py    parser and citation finder
 tools/emit.py        writes the index, the shards and the result files
+tools/metadata.py    titles, types, dates and the systematic plan, from the mirror
+tools/textlayer.py   article headings and opening words, from the mirror
+tools/export_site.py the site's data, from the shards (runs in CI)
 tools/readme.py      writes this README from results/counts.json
+text/                article anchors, headings and opening words (generated)
+ontology/            the vocabulary: schema.json and chlaw.ttl
+site/                the Bun + React + Tailwind site
 tools/build-all.sh   builds the library and checks every shard
 tools/ci-summary.py  results table for the CI run
 .github/workflows/   verification on every push
@@ -263,7 +342,8 @@ REPRODUCE.md         how to rebuild everything from the sources
 | `duplicates.csv` | {n(t['duplicates'])} | an article label that occurs more than once in one context |
 | `divergences.csv` | {n(art_only + link_only)} | an article or link target missing from one or two language versions |
 | `counts.json` | | every count in this README, per language |
-| `shards.txt`, `build-log.txt` | | the shard list and one PASS line per shard |
+| `metadata.json` | | titles, types, dates and the systematic plan |
+| `shards.txt` | | the shard list |
 
 `site` is `context:label` of the citing article (`body:42`), a
 container id, or `frontmatter`. `eli` is the Fedlex path of the
@@ -313,19 +393,24 @@ lake build ChLaw          # library: Basic, Index (about 2 minutes)
 sh tools/build-all.sh 2   # library, then every shard, 2 at a time
 ```
 
-About 13 seconds per shard; the full run took roughly 35 minutes on 2
-cores and 8 GB. To regenerate everything from the sources, see
+Roughly 15 to 30 seconds per shard. To regenerate everything from the sources, see
 [REPRODUCE.md](REPRODUCE.md).
 
 ### Continuous verification
 
 [.github/workflows/verify.yml](.github/workflows/verify.yml) runs on
-every push and pull request: it installs the pinned Lean, builds the
-library, kernel-checks every shard and fails if one does not pass.
-The results table appears on the run's summary page, and the build
-log and `results/` are attached to the run as the
-`verification-results` artifact. A full run takes roughly 20 to 40
-minutes on a GitHub-hosted runner.
+every push and pull request, in four jobs:
+
+1. `verify` installs the pinned Lean, builds the library, kernel-checks
+   every shard and fails if one does not pass. The results table is on
+   the run's summary page; the log and `results/` are the
+   `verification-results` artifact.
+2. `lint` runs `bun fmt --check` and `bun check` on the site.
+3. `site` turns the verified shards into the site's data, builds the
+   site and uploads it as the Pages artifact.
+4. `deploy` publishes that artifact to GitHub Pages, on `main` only.
+
+The first run took 16 minutes on a GitHub-hosted runner.
 
 ## What comes next
 
@@ -358,4 +443,4 @@ minutes on a GitHub-hosted runner.
   Compilation is binding. Nothing here is legal advice.
 """
 open(os.path.join(ROOT, 'README.md'), 'w', encoding='utf-8').write(R)
-print('README.md', len(R), 'chars; PASS', npass, 'FAIL', nfail, 'linkFaults', t['linkFaults'])
+print('README.md', len(R), 'chars', 'linkFaults', t['linkFaults'])

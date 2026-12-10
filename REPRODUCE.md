@@ -24,6 +24,8 @@ git clone --depth 1 https://github.com/droid-f/fedlex-assets src-data/fedlex-ass
 
 python3 tools/generate.py parse   # about 90 seconds on 2 cores
 python3 tools/generate.py emit    # ChLaw/Index.lean, Gen/*.lean, results/*
+(cd tools && python3 textlayer.py)  # text/: article anchors, headings, opening words
+python3 tools/metadata.py         # results/metadata.json: titles, types, systematic plan
 python3 tools/readme.py          # README.md from results/counts.json (after the build)
 
 sh tools/build-all.sh 2           # library, then every shard, 2 at a time
@@ -37,3 +39,12 @@ sh tools/build-all.sh 2           # library, then every shard, 2 at a time
 Lean 4.23.0, core Lean only, no Mathlib. Python 3 standard library
 only. On the build machine (2 cores, 8 GB) the index builds in about
 two minutes and a shard checks in about 13 seconds.
+
+## The site
+
+Needs Bun 1.4.5. The data is made from the committed files, no mirror.
+
+```sh
+python3 tools/export_site.py site/public/data
+cd site && bun install && bun run build      # writes site/dist
+```

@@ -17,6 +17,7 @@ META = os.path.join(ROOT, 'src-data', 'fedlex', 'eli')
 HTML = os.path.join(ROOT, 'src-data', 'fedlex-assets', 'eli', 'cc')
 LANGS = ['de', 'fr', 'it']
 TODAY = os.environ.get('CHLAW_ASOF', '20261208')   # consolidation in force on this day
+PREVIEW = 260    # characters of each article kept in the text layer
 LANGURI = {'DEU': 'de', 'FRA': 'fr', 'ITA': 'it'}
 
 # ---------------------------------------------------------------- metadata
@@ -233,6 +234,7 @@ class Law(HTMLParser):
         self.art = None            # current article site
         self.top = 'frontmatter'
         self.arts = []             # [ctx, label, subs, raw id]
+        self.heads = {}            # raw id -> heading text
         self.links = []            # (site, target)
         self.texts = collections.OrderedDict()
         self.sr = ''; self.in_sr = False
@@ -276,9 +278,13 @@ class Law(HTMLParser):
                 if not self.fn and not self.head:
                     self.texts.setdefault(self.site(), []).append('‡')
             else:
-                m = LINK.match(h)
+                # An "SR 101" reference links to the systematic plan and names
+                # the instrument itself in data-rs-uri: that is the target.
+                m = LINK.match(a.get('data-rs-uri') or '') or LINK.match(h)
                 if m:
                     t = re.sub(r'/(?:de|fr|it|en|rm)(?:/[a-z\-]+)*/?$', '', m.group(2).rstrip('/'))
+                    if m.group(1) == 'cc':       # a link to one dated consolidation names the instrument
+                        t = re.sub(r'/\d{8}$', '', t)
                     self.links.append((self.site(), m.group(1) + '/' + t))
         if tag in BLOCK and not self.fn and not self.head:
             self.texts.setdefault(self.site(), []).append('\n')
@@ -308,6 +314,8 @@ class Law(HTMLParser):
     def handle_data(self, data):
         if self.in_sr:
             self.sr += data.strip()
+        if self.head and self.art and self.arts and not self.skip and not self.fn:
+            self.heads[self.arts[-1][3]] = self.heads.get(self.arts[-1][3], '') + data
         if self.skip or self.fn or self.head:
             return
         if self.in_dt:
@@ -363,7 +371,15 @@ def parse_one(job):
                     outside += 1
                     continue
                 cites.append((site, num, line[max(0, off - 60):off + 90].strip()))
-    return {'work': work, 'lang': lang, 'version': version, 'sr': p.sr,
+    # text layer (not part of the Lean data): raw id, heading, opening words
+    artx, seen = [], {}
+    for a in p.arts:
+        if a[3] not in seen:
+            body = re.sub(r'\s+', ' ', ''.join(p.texts.get('%s:%s' % (a[0], a[1]), [])).replace('‡', '')).strip()
+            head = re.sub(r'\s+', ' ', p.heads.get(a[3], '')).strip()
+            seen[a[3]] = [a[3], head[:200], body[:PREVIEW] + ('…' if len(body) > PREVIEW else '')]
+        artx.append(seen[a[3]])
+    return {'work': work, 'lang': lang, 'version': version, 'sr': p.sr, 'artx': artx,
             'arts': [a[:3] for a in p.arts], 'links': p.links, 'cites': cites, 'citesOutside': outside,
             'file': os.path.relpath(path, HTML)}
 

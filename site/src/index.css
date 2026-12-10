@@ -1,0 +1,100 @@
+@import "tailwindcss";
+
+/* Paper, ink and the red of the federal coat of arms. Red means one thing
+   here: a reference that resolves to nothing. Green means proved. */
+:root {
+  --background: #ffffff;
+  --foreground: #000000;
+  --card: #ffffff;
+  --muted: #eef1f4;
+  --muted-foreground: #5b6470;
+  --border: #d5dae0;
+  --input: #b8c0c9;
+  --primary: #000000;
+  --primary-foreground: #ffffff;
+  --accent: #eef1f4;
+  --destructive: #dc0018;
+  --proof: #0b7a4b;
+  --ring: #000000;
+  --radius: 0.375rem;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --background: #101418;
+    --foreground: #f3f5f7;
+    --card: #161b21;
+    --muted: #1e252d;
+    --muted-foreground: #9aa5b1;
+    --border: #2c3640;
+    --input: #3b4753;
+    --primary: #f3f5f7;
+    --primary-foreground: #101418;
+    --accent: #1e252d;
+    --destructive: #ff5a6a;
+    --proof: #3ecf8e;
+    --ring: #f3f5f7;
+  }
+}
+
+@theme inline {
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-accent: var(--accent);
+  --color-destructive: var(--destructive);
+  --color-proof: var(--proof);
+  --color-ring: var(--ring);
+  --radius-sm: calc(var(--radius) - 2px);
+  --radius-md: var(--radius);
+  --radius-lg: calc(var(--radius) + 2px);
+  --font-sans: "Archivo Variable", "Helvetica Neue", Arial, sans-serif;
+  --font-serif: "Source Serif 4 Variable", Georgia, serif;
+}
+
+@layer base {
+  * {
+    border-color: var(--border);
+  }
+  html {
+    font-family: var(--font-sans);
+    -webkit-text-size-adjust: 100%;
+  }
+  body {
+    background: var(--background);
+    color: var(--foreground);
+    font-size: 1rem;
+    line-height: 1.5;
+  }
+  a {
+    text-underline-offset: 3px;
+  }
+  :focus-visible {
+    outline: 2px solid var(--ring);
+    outline-offset: 2px;
+  }
+}
+
+/* SR numbers are the spine of the compilation: set them narrow and tabular. */
+.sr {
+  font-stretch: 75%;
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
+  letter-spacing: 0.01em;
+}
+/* The law's own words are set in serif, the interface in sans. */
+.statute {
+  font-family: var(--font-serif);
+  line-height: 1.6;
+}
+@media (prefers-reduced-motion: reduce) {
+  * {
+    transition: none !important;
+    animation: none !important;
+  }
+}
