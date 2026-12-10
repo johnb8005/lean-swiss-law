@@ -6,6 +6,7 @@ import { cn } from "@/lib/utils";
 
 const NAV = [
   { to: "", label: "Overview", match: "" },
+  { to: "ask", label: "Ask", match: "ask" },
   { to: "browse", label: "Browse", match: "browse" },
   { to: "findings", label: "Findings", match: "findings" },
   { to: "ontology", label: "Ontology", match: "ontology" },

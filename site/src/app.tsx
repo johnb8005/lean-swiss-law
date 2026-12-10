@@ -5,6 +5,7 @@ import { byEli, useJson } from "@/lib/data";
 import { useRoute } from "@/lib/router";
 import type { Meta, Row, Taxonomy } from "@/lib/types";
 import { ArticlePage } from "./pages/article";
+import { AskPage } from "./pages/ask";
 import { Browse } from "./pages/browse";
 import { Findings } from "./pages/findings";
 import { InstrumentPage, type Shared } from "./pages/instrument";
@@ -31,6 +32,7 @@ export function App() {
       page = <ArticlePage id={a} artId={c} shared={shared} />;
     else if (section === "i" && a) page = <InstrumentPage key={a} id={a} shared={shared} />;
     else if (section === "findings") page = <Findings route={route} shared={shared} />;
+    else if (section === "ask") page = <AskPage route={route} shared={shared} />;
     else if (section === "ontology") page = <OntologyPage selected={a} />;
     else page = <Overview meta={meta.data} rows={rows.data} tax={tax.data} />;
   }
