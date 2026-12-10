@@ -1,8 +1,7 @@
-import { useMemo, useState } from "react";
+import { useMemo } from "react";
+import { AskBar } from "@/components/ask-bar";
 import { Proved, Section, Sr } from "@/components/cards";
 import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
 import { REPO, slug, taxLabel, title } from "@/lib/data";
 import { go, href, useLang } from "@/lib/router";
 import type { Meta, Row, Taxonomy } from "@/lib/types";
@@ -12,7 +11,6 @@ const KNOWN = ["101", "210", "220", "311.0", "0.101"];
 
 export function Overview({ meta, rows, tax }: { meta: Meta; rows: Row[]; tax: Taxonomy }) {
   const { lang } = useLang();
-  const [q, setQ] = useState("");
   const v = meta.verification;
   const t = meta.counts.totals;
   const chapters = useMemo(() => {
@@ -41,21 +39,7 @@ export function Overview({ meta, rows, tax }: { meta: Meta; rows: Row[]; tax: Ta
           Every act, ordinance and treaty in force, with its articles and what they refer to. The
           Lean proof checker confirmed which references resolve and which point nowhere.
         </p>
-        <form
-          className="flex max-w-xl gap-2"
-          onSubmit={(e) => {
-            e.preventDefault();
-            go("browse", { q });
-          }}
-        >
-          <Input
-            value={q}
-            onChange={(e) => setQ(e.target.value)}
-            placeholder="SR number, title or abbreviation, e.g. 220 or StGB"
-            aria-label="Find an instrument"
-          />
-          <Button type="submit">Search</Button>
-        </form>
+        <AskBar onAsk={(text) => go("ask", { q: text })} />
         <p className="flex flex-wrap items-center gap-x-3 gap-y-2 text-sm">
           {meta.fromCi ? (
             <Proved ok={v.ok}>

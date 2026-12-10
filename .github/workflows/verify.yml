@@ -3,7 +3,7 @@ name: Verify and publish
 # 1. verify  Compile the Lean library and kernel-check every generated shard.
 #            Skipped when no Lean file changed since a passing run: that
 #            run's result is reused.
-# 2. lint    Format and type-check the site with Bun's own tools.
+# 2. lint    Format, type-check and test the site with Bun's own tools.
 # 3. site    Turn the verified shards into the site's data, build the site,
 #            and upload it as the GitHub Pages artifact.
 # 4. deploy  Publish that artifact to GitHub Pages (main branch only).
@@ -115,6 +115,8 @@ jobs:
         run: bun fmt --check
       - name: Types (bun check)
         run: bun check
+      - name: Tests (bun test)
+        run: bun test
 
   site:
     name: Site data and build

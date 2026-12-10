@@ -227,6 +227,12 @@ to GitHub Pages. It is a graph browser:
   the publications that enacted or amended it.
 - **Official links everywhere.** Each card links to the same instrument
   or article on fedlex.admin.ch, in the language you are reading.
+- **Ask.** Type or speak a request in your own words: "article 41 of
+  the code of obligations", "which acts cite the energy act". In desktop
+  Chrome with the built-in Prompt API, Gemini Nano reads the sentence on
+  the device; elsewhere a keyword reader does. Either way the model only
+  works out what was asked for, and the answer is drawn from the checked
+  data. The microphone uses the browser's own speech-to-text.
 - **Findings.** The dead links and the missing-article citations, with
   context, filterable by class and language.
 - **Ontology.** The classes and relations below, with counts, each
@@ -240,7 +246,7 @@ and `bun fmt`.
 python3 tools/export_site.py site/public/data   # data from Gen/, text/, results/
 cd site
 bun install
-bun fmt --check && bun check
+bun fmt --check && bun check && bun test
 bun run build                                   # writes site/dist
 bun run dev                                     # local server
 ```
@@ -394,7 +400,7 @@ every push and pull request, in four jobs:
    When no Lean file changed since a passing run, the build is skipped
    and that run's result is reused; the summary says so and links to
    the run that did the checking. A failing result is never reused.
-2. `lint` runs `bun fmt --check` and `bun check` on the site.
+2. `lint` runs `bun fmt --check`, `bun check` and `bun test` on the site.
 3. `site` turns the verified shards into the site's data, builds the
    site and uploads it as the Pages artifact.
 4. `deploy` publishes that artifact to GitHub Pages, on `main` only.
